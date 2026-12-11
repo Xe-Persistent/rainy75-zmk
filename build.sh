@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build ZMK firmware for Rainy 75 Pro
-# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] (--iso | --ansi) [--blob | --privacy] [--test-image]
+# Usage: ./build.sh [-p] [-v] [-m] [-c] [-o] [-b] [-a] [--iso | --ansi] [--blob | --privacy] [--test-image]
 #   -p  pristine build (clean rebuild)
 #   -v  verbose output
 #   -m  build MCUboot bootloader
@@ -8,8 +8,7 @@
 #   -o  create OTA-ready image (combined + Telink header + CRC32)
 #   -b  build OTA bridge (monolithic, for stock-to-ZMK transition)
 #   -a  all: MCUboot + app + combined + OTA + bridge
-#   --iso / --ansi   physical layout, REQUIRED for any app build (no default)
-#                    e.g. ./build.sh -pa --iso   or   ./build.sh -pa --ansi
+#   --iso / --ansi   ISO uses the upstream defaults; ANSI uses the personal profile (default)
 #   (default) the open BLE link layer (issue #13), no binary blob is fetched or linked
 #   --blob    opt in to the proprietary Telink BLE blob instead (fetched on demand)
 #   --openll  accepted no-op alias (the open controller is the default)
@@ -35,7 +34,7 @@ BUILD_COMBINED=0
 BUILD_OTA=0
 BUILD_BRIDGE=0
 BUILD_APP=1
-LAYOUT=""             # "iso" or "ansi" — REQUIRED for app builds, no default
+LAYOUT=""
 ANSI_DTFLAG=""        # set when LAYOUT=ansi
 APP_CONF="$(pwd)/conf/app.conf"
 USE_BLOB=0            # set by --blob (default: open controller)
@@ -247,7 +246,7 @@ while getopts "pvmcobaIAOYBT" opt; do
         b) BUILD_BRIDGE=1; BUILD_APP=0 ;;
         a) BUILD_MCUBOOT=1; BUILD_COMBINED=1; BUILD_OTA=1; BUILD_BRIDGE=1; BUILD_APP=1 ;;
         I) [ "$LAYOUT" = ansi ] && { echo "Error: --iso and --ansi are mutually exclusive" >&2; exit 1; }; LAYOUT="iso" ;;
-        A) [ "$LAYOUT" = iso  ] && { echo "Error: --iso and --ansi are mutually exclusive" >&2; exit 1; }; LAYOUT="ansi"; ANSI_DTFLAG="-DDTS_EXTRA_CPPFLAGS=-DRAINY75_ANSI -DCONFIG_RAINY_RGB_ANSI_LEDMAP=y" ;;
+        A) [ "$LAYOUT" = iso  ] && { echo "Error: --iso and --ansi are mutually exclusive" >&2; exit 1; }; LAYOUT="ansi" ;;
         O) echo "Note: --openll is a no-op, the open controller is the default." >&2 ;;
         B) USE_BLOB=1 ;;
         Y) USE_PRIVACY=1 ;;
@@ -256,13 +255,11 @@ while getopts "pvmcobaIAOYBT" opt; do
     esac
 done
 
-# The app build needs an explicit physical layout — no silent default (an ANSI
-# owner must not get an ISO build by accident, and vice-versa).
-if [ "$BUILD_APP" -eq 1 ] && [ -z "$LAYOUT" ]; then
-    echo "Error: choose a layout for the app build: --iso or --ansi" >&2
-    echo "  ./build.sh -pa --iso    # ISO DE  (the original board)" >&2
-    echo "  ./build.sh -pa --ansi   # ANSI    (community-verified)" >&2
-    exit 1
+APP_KEYMAP="$(pwd)/zmk/boards/rainy75/rainy75.keymap"
+if [ "${LAYOUT:=ansi}" = ansi ]; then
+    ANSI_DTFLAG="-DDTS_EXTRA_CPPFLAGS=-DRAINY75_ANSI -DCONFIG_RAINY_RGB_ANSI_LEDMAP=y"
+    APP_KEYMAP="$(pwd)/conf/personal-ansi.keymap"
+    APP_CONF="$APP_CONF;$(pwd)/conf/personal-ansi.conf"
 fi
 
 # The open controller is the default: conf/openll.conf (controller choice, power
@@ -316,7 +313,7 @@ if [ "$BUILD_APP" -eq 1 ]; then
         -DZMK_CONFIG="$(pwd)/zmk/boards/rainy75" \
         -DZMK_EXTRA_MODULES="$(pwd)/zmk" \
         -DEXTRA_CONF_FILE="$APP_CONF" \
-        -DEXTRA_DTC_OVERLAY_FILE="$(pwd)/zmk/boards/rainy75/rainy75.keymap;$(pwd)/conf/mcumgr.overlay;$(pwd)/conf/studio-usb.overlay" \
+        -DEXTRA_DTC_OVERLAY_FILE="$APP_KEYMAP;$(pwd)/conf/mcumgr.overlay;$(pwd)/conf/studio-usb.overlay" \
         $ANSI_DTFLAG \
         $VERBOSE_CMAKE
 fi

@@ -1,5 +1,10 @@
 # Wobkey Rainy 75 Pro — Open ZMK Firmware & Reverse Engineering
 
+On the `personal/windows-ansi` branch, `./build.sh` builds the ANSI application
+with compact NKRO and the [personal factory keymap](conf/personal-ansi.keymap).
+The keymap was exported from both live Studio layers. Saved Studio overrides still
+take precedence. Use `./build.sh --iso` for the upstream ISO configuration.
+
 Open-source **[ZMK](https://zmk.dev) firmware** for the Wobkey Rainy 75 Pro,
 plus a complete **reverse-engineering writeup** of its stock firmware and hardware —
 the Telink TLSR9511 (B91, RISC-V) platform shared across a dozen enthusiast keyboards.
